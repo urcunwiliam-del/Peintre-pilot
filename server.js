@@ -14,7 +14,7 @@ app.use(helmet({contentSecurityPolicy:false}));
 app.use(express.json({limit:'1mb'}));
 app.use(session({store:new PgSession({pool,tableName:'user_sessions',createTableIfMissing:true}),secret:process.env.SESSION_SECRET||'dev-only-change-this-secret',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:7*864e5}}));
 app.use(express.static(path.join(__dirname,'public')));
-async function init(){await pool.query(\`
+async function init(){await pool.query(`
 CREATE TABLE IF NOT EXISTS users(id SERIAL PRIMARY KEY,email TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL,created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS companies(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,name TEXT DEFAULT '',siret TEXT DEFAULT '',address TEXT DEFAULT '',phone TEXT DEFAULT '',vat_rate NUMERIC DEFAULT 10,insurance TEXT DEFAULT '',payment_terms TEXT DEFAULT 'Paiement à réception');
 CREATE TABLE IF NOT EXISTS clients(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,email TEXT DEFAULT '',phone TEXT DEFAULT '',address TEXT DEFAULT '',created_at TIMESTAMPTZ DEFAULT now());
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS quote_lines(id SERIAL PRIMARY KEY,quote_id INTEGER RE
 CREATE TABLE IF NOT EXISTS invoices(id SERIAL PRIMARY KEY,user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,client_id INTEGER REFERENCES clients(id),quote_id INTEGER REFERENCES quotes(id),number TEXT NOT NULL,status TEXT DEFAULT 'émise',date DATE DEFAULT CURRENT_DATE,due_date DATE,total NUMERIC DEFAULT 0,paid NUMERIC DEFAULT 0,kind TEXT DEFAULT 'facture',created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS invoice_lines(id SERIAL PRIMARY KEY,invoice_id INTEGER REFERENCES invoices(id) ON DELETE CASCADE,description TEXT NOT NULL,quantity NUMERIC DEFAULT 1,unit TEXT DEFAULT 'forfait',unit_price NUMERIC DEFAULT 0,vat_rate NUMERIC DEFAULT 10);
 CREATE TABLE IF NOT EXISTS counters(user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,kind TEXT,year INTEGER,last_number INTEGER DEFAULT 0,PRIMARY KEY(user_id,kind,year));
-\`);}
+`);}
 const auth=(req,res,next)=>req.session.userId?next():res.status(401).json({error:'Connexion requise'});
 const num=n=>Math.max(0,Number(n)||0);
 async function nextNumber(uid,kind){const year=new Date().getFullYear();const r=await pool.query('INSERT INTO counters(user_id,kind,year,last_number) VALUES($1,$2,$3,1) ON CONFLICT(user_id,kind,year) DO UPDATE SET last_number=counters.last_number+1 RETURNING last_number',[uid,kind,year]);return (kind==='devis'?'D':'F')+year+'-'+String(r.rows[0].last_number).padStart(4,'0');}
