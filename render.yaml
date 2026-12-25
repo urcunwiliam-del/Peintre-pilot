@@ -1,0 +1,26 @@
+databases:
+  - name: peintrepilot-db
+    plan: free
+    databaseName: peintrepilot
+    user: peintrepilot
+    region: frankfurt
+    postgresMajorVersion: 16
+services:
+  - type: web
+    name: peintrepilot
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: peintrepilot-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true
